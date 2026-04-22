@@ -1,0 +1,79 @@
+# ============================================================
+# Docker Compose — Orquestração dos serviços da Guilda
+# ============================================================
+# Levanta 4 containers interconectados numa rede bridge:
+#   1. PostgreSQL — banco de dados relacional
+#   2. Redis — cache distribuído
+#   3. Elasticsearch — busca full-text
+#   4. App — aplicação Spring Boot
+#
+# Para iniciar: docker-compose up --build
+# Para parar:   docker-compose down
+# ============================================================
+
+version: '3.8'
+
+services:
+  # ---------- Banco de Dados PostgreSQL ----------
+  # Imagem customizada com schema pré-carregado (aventureiros, missões, audit, etc.)
+  postgres:
+    image: leogloriainfnet/postgres-tp2-spring:2.0-win
+    container_name: guilda-postgres
+    ports:
+      - "5432:5432"                  # Porta host:container
+    environment:
+      - POSTGRES_HOST_AUTH_METHOD=trust  # Aceita conexões sem senha (dev only)
+      - PGPASSWORD=password              # Senha do admin
+    networks:
+      - guilda-network
+
+  # ---------- Cache Redis ----------
+  # Imagem alpine (menor e mais leve) do Redis
+  # Usado para @Cacheable no PainelTaticoService
+  redis:
+    image: redis:alpine
+    container_name: guilda-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - guilda-network
+
+  # ---------- Elasticsearch ----------
+  # Imagem customizada com dados de produtos pré-indexados
+  # Usado para busca full-text na Loja da Guilda
+  elasticsearch:
+    image: leogloriainfnet/elastic-tp2-spring:1.0-win
+    container_name: guilda-es
+    ports:
+      - "9200:9200"
+    environment:
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m  # Limita memória JVM do ES (evita consumo excessivo)
+    networks:
+      - guilda-network
+
+  # ---------- Aplicação Spring Boot ----------
+  # Build a partir do Dockerfile (multi-stage: Maven build + JRE runtime)
+  app:
+    build: .                           # Usa o Dockerfile na raiz do projeto
+    container_name: guilda-app
+    ports:
+      - "8080:8080"
+    depends_on:                        # Garante que os serviços iniciem antes da app
+      - postgres
+      - redis
+      - elasticsearch
+    environment:
+      # Sobrescreve as URLs do application.yml para usar hostnames Docker
+      # (dentro da rede Docker, containers são acessados pelo nome do serviço)
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/postgres
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_ELASTICSEARCH_URIS=http://elasticsearch:9200
+    networks:
+      - guilda-network
+
+# ---------- Rede Docker ----------
+# Rede bridge personalizada para comunicação entre containers
+# Containers podem se resolver pelo nome (ex: "postgres", "redis")
+networks:
+  guilda-network:
+    driver: bridge

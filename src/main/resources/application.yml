@@ -1,0 +1,63 @@
+# ============================================================
+# Configuração principal do Spring Boot — Registro Oficial da Guilda
+# ============================================================
+
+spring:
+  application:
+    name: registro-oficial           # Nome da aplicação (aparece nos logs e Actuator)
+
+  # ---------- Banco de Dados (PostgreSQL) ----------
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:5432/postgres   # URL de conexão local
+    username: postgres                                 # Usuário do banco
+    password: password                                 # Senha do banco
+    driver-class-name: org.postgresql.Driver            # Driver JDBC do PostgreSQL
+
+  # ---------- JPA / Hibernate ----------
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect  # Dialeto SQL otimizado para PostgreSQL
+    hibernate:
+      ddl-auto: update              # Hibernate cria/atualiza tabelas automaticamente (dev only)
+    show-sql: true                   # Exibe queries SQL no console para debug
+    properties:
+      hibernate:
+        format_sql: true             # Formata o SQL gerado (indentação legível)
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  # ---------- Cache (Redis) ----------
+  cache:
+    type: redis                      # Redis como provedor de cache (@Cacheable)
+  data:
+    redis:
+      host: localhost                # Host do Redis (sobrescrito no Docker via env var)
+      port: 6379                     # Porta padrão do Redis
+
+  # ---------- Elasticsearch ----------
+  elasticsearch:
+    uris: http://localhost:9200       # URL do cluster (sobrescrita no Docker via env var)
+
+# ---------- Spring Boot Actuator ----------
+# Endpoints de monitoramento/saúde da aplicação
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics  # Endpoints expostos (acessíveis sem autenticação)
+  endpoint:
+    health:
+      show-details: always           # Mostra estado de saúde de cada componente (DB, Redis, ES)
+  data:
+    elasticsearch:
+      repositories:
+        enabled: true                # Habilita repositórios Elasticsearch
+
+# ---------- Servidor ----------
+server:
+  port: 8080                         # Porta HTTP da aplicação
+
+# ---------- Logging ----------
+# Configuração para debug de queries SQL
+logging:
+  level:
+    org.hibernate.SQL: DEBUG                                # Mostra SQL gerado pelo Hibernate
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE    # Mostra valores dos parâmetros das queries
